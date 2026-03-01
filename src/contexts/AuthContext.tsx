@@ -1,75 +1,102 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { User, Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import {
+  User,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  onAuthStateChanged,
+} from 'firebase/auth';
+import { auth } from '../lib/firebase';
 
+// ─────────────────────────────────────────────
+// Types
+// ─────────────────────────────────────────────
 interface AuthContextType {
-  user: User | null;
-  session: Session | null;
-  loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
-  signOut: () => Promise<void>;
+  user:          User | null;
+  token:         string | null;
+  loading:       boolean;
+  signIn:        (email: string, password: string) => Promise<void>;
+  signUp:        (email: string, password: string) => Promise<void>;
+  signOut:       () => Promise<void>;
+  refreshToken:  () => Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// ─────────────────────────────────────────────
+// Provider
+// ─────────────────────────────────────────────
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const [user,    setUser]    = useState<User | null>(null);
+  const [token,   setToken]   = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Listen to Firebase auth state changes
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setUser(firebaseUser);
+
+      if (firebaseUser) {
+        // Get fresh ID token
+        const idToken = await firebaseUser.getIdToken();
+        setToken(idToken);
+      } else {
+        setToken(null);
+      }
+
       setLoading(false);
     });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      (async () => {
-        setSession(session);
-        setUser(session?.user ?? null);
-      })();
-    });
-
-    return () => subscription.unsubscribe();
+    return () => unsubscribe();
   }, []);
 
+  // ── Auth Methods ────────────────────────────
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (error) throw error;
+    const result = await signInWithEmailAndPassword(auth, email, password);
+    const idToken = await result.user.getIdToken();
+    setToken(idToken);
   };
 
   const signUp = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-    });
-    if (error) throw error;
+    const result = await createUserWithEmailAndPassword(auth, email, password);
+    const idToken = await result.user.getIdToken();
+    setToken(idToken);
   };
 
   const signOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    await firebaseSignOut(auth);
+    setUser(null);
+    setToken(null);
+  };
+
+  // Firebase tokens expire after 1 hour — call this before API requests
+  const refreshToken = async (): Promise<string | null> => {
+    if (!user) return null;
+    const idToken = await user.getIdToken(true); // force refresh
+    setToken(idToken);
+    return idToken;
   };
 
   const value: AuthContextType = {
     user,
-    session,
+    token,
     loading,
     signIn,
     signUp,
     signOut,
+    refreshToken,
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {!loading && children}
+    </AuthContext.Provider>
+  );
 }
 
+// ─────────────────────────────────────────────
+// Hook
+// ─────────────────────────────────────────────
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {
@@ -77,5 +104,3 @@ export function useAuth() {
   }
   return context;
 }
-
-

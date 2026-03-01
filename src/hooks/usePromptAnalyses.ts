@@ -1,87 +1,73 @@
-import { useState, useEffect } from 'react';
-import { supabase, PromptAnalysis } from '../lib/supabase';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { PromptAnalysis } from '../lib/firebase';
+
+const API_BASE = 'http://localhost:5000';
 
 export function usePromptAnalyses() {
-  const { user } = useAuth();
+  const { token, refreshToken } = useAuth();
   const [analyses, setAnalyses] = useState<PromptAnalysis[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loading,  setLoading]  = useState(true);
+  const [error,    setError]    = useState<string | null>(null);
 
-  const fetchAnalyses = async () => {
-    if (!user) {
+  const getAuthHeaders = useCallback(async (): Promise<Record<string, string>> => {
+    const freshToken = await refreshToken();
+    if (!freshToken) throw new Error('User not authenticated');
+    return {
+      'Content-Type': 'application/json',
+      Authorization:  `Bearer ${freshToken}`,
+    };
+  }, [refreshToken]);
+
+  const fetchAnalyses = useCallback(async () => {
+    if (!token) {
       setAnalyses([]);
       setLoading(false);
       return;
     }
-
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('prompt_analyses')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setAnalyses(data || []);
       setError(null);
+      const headers = await getAuthHeaders();
+      const res     = await fetch(`${API_BASE}/history`, { method: 'GET', headers });
+      const json    = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || `Request failed ${res.status}`);
+      setAnalyses(json.data?.records ?? json.data ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch analyses');
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, getAuthHeaders]);
 
-  useEffect(() => {
-    fetchAnalyses();
-  }, [user]);
+  useEffect(() => { fetchAnalyses(); }, [fetchAnalyses]);
 
-  const createAnalysis = async (
-    promptText: string,
-    riskScore: number,
-    riskCategory: 'SAFE' | 'SUSPICIOUS' | 'HIGH_RISK',
-    threats: unknown[],
-    recommendations: string
-  ) => {
-    if (!user) throw new Error('User not authenticated');
-
-    const { data, error } = await supabase
-      .from('prompt_analyses')
-      .insert({
-        user_id: user.id,
-        prompt_text: promptText,
-        risk_score: riskScore,
-        risk_category: riskCategory,
-        threats,
-        recommendations,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-
+  const analyzePrompt = useCallback(async (promptText: string): Promise<PromptAnalysis> => {
+    const headers = await getAuthHeaders();
+    const res     = await fetch(`${API_BASE}/analyze`, {
+      method: 'POST', headers, body: JSON.stringify({ prompt_text: promptText }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) throw new Error(json.error || `Analysis failed ${res.status}`);
     await fetchAnalyses();
-    return data;
-  };
+    return json.data as PromptAnalysis;
+  }, [getAuthHeaders, fetchAnalyses]);
 
-  const deleteAnalysis = async (id: string) => {
-    const { error } = await supabase
-      .from('prompt_analyses')
-      .delete()
-      .eq('id', id);
+  const deleteAnalysis = useCallback(async (id: string): Promise<void> => {
+    const headers = await getAuthHeaders();
+    const res     = await fetch(`${API_BASE}/history/${id}`, { method: 'DELETE', headers });
+    const json    = await res.json();
+    if (!res.ok || !json.success) throw new Error(json.error || `Delete failed ${res.status}`);
+    setAnalyses((prev) => prev.filter((a) => a.id !== id));
+  }, [getAuthHeaders]);
 
-    if (error) throw error;
-    await fetchAnalyses();
-  };
+  const getAnalysis = useCallback(async (id: string): Promise<PromptAnalysis> => {
+    const headers = await getAuthHeaders();
+    const res     = await fetch(`${API_BASE}/history/${id}`, { method: 'GET', headers });
+    const json    = await res.json();
+    if (!res.ok || !json.success) throw new Error(json.error || `Fetch failed ${res.status}`);
+    return json.data as PromptAnalysis;
+  }, [getAuthHeaders]);
 
-  return {
-    analyses,
-    loading,
-    error,
-    createAnalysis,
-    deleteAnalysis,
-    refetch: fetchAnalyses,
-  };
+  return { analyses, loading, error, analyzePrompt, deleteAnalysis, getAnalysis, refetch: fetchAnalyses };
 }
-
