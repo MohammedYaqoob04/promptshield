@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Send, Loader2, Shield, AlertTriangle } from 'lucide-react';
-import { PromptAnalyzer } from '../lib/promptAnalyzer';
+import axios from 'axios';
+import { useAuth } from '../contexts/AuthContext';
 import { usePromptAnalyses } from '../hooks/usePromptAnalyses';
 
 export default function AnalysisPage() {
-  const { createAnalysis } = usePromptAnalyses();
+  const { session } = useAuth();
+  const { refetch } = usePromptAnalyses();
   const [promptText, setPromptText] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [result, setResult] = useState<any>(null);
@@ -20,26 +22,37 @@ export default function AnalysisPage() {
     setError('');
     setResult(null);
 
-    setTimeout(async () => {
-      try {
-        const analyzer = new PromptAnalyzer();
-        const analysisResult = analyzer.analyze(promptText);
+    try {
+      const response = await axios.post(
+        'http://localhost:5000/analyze',
+        { prompt_text: promptText },
+        {
+          headers: {
+            Authorization: `Bearer ${session?.access_token}`,
+          },
+        }
+      );
 
-        await createAnalysis(
-          promptText,
-          analysisResult.riskScore,
-          analysisResult.riskCategory,
-          analysisResult.threats,
-          analysisResult.recommendations
-        );
+      const analysisResult = response.data.data;
+      
+      await refetch();
 
-        setResult(analysisResult);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Analysis failed');
-      } finally {
-        setAnalyzing(false);
-      }
-    }, 1500);
+      setResult({
+        riskScore: analysisResult.risk_score,
+        riskCategory: analysisResult.risk_category,
+        threats: (analysisResult.threats || []).map((t: any) => ({
+          type: t.type,
+          severity: 'high',
+          description: t.details || t.description || 'Threat detected',
+          indicators: t.matched_pattern ? [t.matched_pattern] : t.indicators || [],
+        })),
+        recommendations: analysisResult.recommendations,
+      });
+    } catch (err: any) {
+      setError(err?.response?.data?.error || err.message || 'Analysis failed');
+    } finally {
+      setAnalyzing(false);
+    }
   };
 
   const getRiskColor = (category: string) => {

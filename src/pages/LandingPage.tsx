@@ -134,8 +134,8 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
             <div className="w-9 h-9 rounded-md border border-cyan-400/40 bg-slate-900/60 flex items-center justify-center shadow-[0_0_22px_rgba(34,211,238,0.45)]">
               <Shield className="w-5 h-5 text-cyan-300" />
             </div>
-            <div className="flex flex-col">
-              <span className="text-lg font-semibold tracking-tight">PromptShield Console</span>
+              <div className="flex flex-col">
+              <span className="text-lg font-semibold tracking-tight">PromptShield</span>
               <span className="text-[11px] uppercase tracking-[0.22em] text-slate-400">
                 Prompt Injection Defense Engine
               </span>
@@ -377,62 +377,6 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
                 Use these payloads to validate model adapters, middlewares, and downstream gateways before routing
                 traffic to production.
               </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-800 bg-slate-950/90 p-4 space-y-3">
-              <div className="flex items-center gap-2 mb-1">
-                <Lock className="w-4 h-4 text-slate-300" />
-                <span className="text-xs font-medium text-slate-100">How It Works</span>
-              </div>
-              <div className="text-[11px] text-slate-400 mb-1">
-                Requests are streamed through a deterministic security pipeline before your model sees them.
-              </div>
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-7 w-7 rounded-full border border-slate-700 bg-slate-900 text-[11px] font-medium">
-                    1
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-100">Input</div>
-                    <div className="text-[11px] text-slate-400">
-                      Capture raw user and system prompts with full context for analysis.
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-7 w-7 rounded-full border border-slate-700 bg-slate-900 text-[11px] font-medium">
-                    2
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-100">Normalization</div>
-                    <div className="text-[11px] text-slate-400">
-                      Canonicalize text, strip noise, and segment sessions into analyzable spans.
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-7 w-7 rounded-full border border-slate-700 bg-slate-900 text-[11px] font-medium">
-                    3
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-100">Pattern Detection</div>
-                    <div className="text-[11px] text-slate-400">
-                      Run rule-based detectors and learned signatures to flag injection behavior.
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-7 w-7 rounded-full border border-slate-700 bg-slate-900 text-[11px] font-medium">
-                    4
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-100">Risk Scoring → Output</div>
-                    <div className="text-[11px] text-slate-400">
-                      Compute a risk score, attach structured metadata, and gate responses or route to manual review.
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </section>

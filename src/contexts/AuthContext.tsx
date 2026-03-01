@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   };
 
-  const value = {
+  const value: AuthContextType = {
     user,
     session,
     loading,
@@ -77,3 +77,5 @@ export function useAuth() {
   }
   return context;
 }
+
+

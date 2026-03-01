@@ -84,3 +84,4 @@ export function usePromptAnalyses() {
     refetch: fetchAnalyses,
   };
 }
+
